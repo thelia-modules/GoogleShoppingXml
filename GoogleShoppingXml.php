@@ -3,9 +3,11 @@
 namespace GoogleShoppingXml;
 
 use Propel\Runtime\Connection\ConnectionInterface;
+use Propel\Runtime\Propel;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ServicesConfigurator;
 use Symfony\Component\Finder\Finder;
 use Thelia\Core\Install\Database;
+use Thelia\Model\Map\ModuleTableMap;
 use Thelia\Module\BaseModule;
 
 class GoogleShoppingXml extends BaseModule
@@ -18,6 +20,9 @@ class GoogleShoppingXml extends BaseModule
     const UPDATE_PATH = __DIR__ . DS . 'Config' . DS . 'update';
 
     const ENABLE_SQL_8_COMPATIBILITY = 'enable_sql_8_compatibility';
+
+    /** Schema script played by postUpdate() only, outside the transaction of update(). */
+    public const SCHEMA_SCRIPT_AFTER_UPDATE = '4.2.0.sql';
 
     /** Settings of the feed content (Feed\FeedSettings). */
     public const EAN_RULE = 'ean_rule';
@@ -55,10 +60,22 @@ class GoogleShoppingXml extends BaseModule
 
         /** @var \Symfony\Component\Finder\SplFileInfo $updateSQLFile */
         foreach ($finder as $updateSQLFile) {
+            if ($updateSQLFile->getFilename() === self::SCHEMA_SCRIPT_AFTER_UPDATE) {
+                continue;
+            }
             if (version_compare($currentVersion, str_replace('.sql', '', $updateSQLFile->getFilename()), '<')) {
                 $database->insertSql(null, [$updateSQLFile->getPathname()]);
             }
         }
+    }
+
+    /**
+     * Plays the idempotent schema script outside the transaction of update(): an ALTER commits the transaction
+     * it runs in, and one that failed there would leave the new version recorded without its columns.
+     */
+    public function postUpdate(string $currentVersion, string $newVersion): void
+    {
+        (new Database(Propel::getConnection(ModuleTableMap::DATABASE_NAME)))->insertSql(null, [self::UPDATE_PATH.DS.self::SCHEMA_SCRIPT_AFTER_UPDATE]);
     }
 
     public static function configureServices(ServicesConfigurator $servicesConfigurator): void

@@ -9,6 +9,9 @@
         <column name="lang_id" type="INTEGER" required="true" />
         <column name="currency_id" type="INTEGER" required="true" />
         <column name="country_id" type="INTEGER" required="true" />
+        <column name="openai_enabled" type="TINYINT" required="true" defaultValue="0" />
+        <column name="openai_target_countries" type="VARCHAR" size="255" required="true" defaultValue="US" />
+        <column name="openai_store_country" type="CHAR" size="2" required="true" defaultValue="US" />
         <foreign-key foreignTable="lang" name="fk_googleshoppingxml_feed_lang_id" onDelete="CASCADE" onUpdate="RESTRICT">
             <reference foreign="id" local="lang_id" />
         </foreign-key>
