@@ -94,6 +94,74 @@ public function applyRules(FeedItemEvent $event): void
 
 `AdditionalFieldEvent` is still dispatched for every item, before `FeedItemEvent`.
 
+## OpenAI product feed (4.2)
+
+Each feed can also write a file in the OpenAI product feed format (JSON Lines), for the products to be shown in
+ChatGPT. It is off by default: enable it per feed in the module configuration (Feeds tab, "OpenAI feed"), with the
+target countries (two-letter ISO codes separated by commas, `US` by default) and the store country (`US` by
+default). OpenAI currently documents its standard upload for the United States only.
+
+- Address to give to OpenAI: `https://<your shop>/googleshoppingxml/feed/openai/<feed id>/products.jsonl`, shown in
+  the configuration once the format is enabled. It holds the feed id, so renaming the feed does not change it. It
+  answers 404 while the format is disabled or before the first generation; disabling the format deletes the file.
+- File: `local/GoogleShoppingXML/openai-<feed id>.jsonl`, written during the generation of the XML feed, from the
+  same items (same rules, exclusions and `FeedItemEvent`), one product line per combination.
+- Prices are the amounts computed for the XML feed, including taxes, written `1099.94 EUR` (decimals of the currency:
+  `4980 JPY`). `sale_price` is written only when lower than the price. A listener that removes `price` or
+  `sale_price` from the Google item removes it from the OpenAI line too (no price: no line); a listener or a field
+  association (advanced configuration) that changes their text does not change the OpenAI amounts.
+- A product with two combinations or more gets a `group_id` (`product-<product id>`) and a `variant_dict` built from
+  the attributes of the combination, in the language of the feed.
+- `gtin` is written only with a valid check digit (8, 12, 13 or 14 digits), whatever the EAN rule of the feed. The
+  description is sent as plain text, cut to 5,000 characters.
+- Only the OpenAI fields are written: fields added by `AdditionalFieldEvent` or by a listener of `FeedItemEvent`
+  under another name do not reach this file.
+- An error while writing the OpenAI file is logged in the feed log and keeps the previous OpenAI file; the XML file
+  is written anyway. A generation with no OpenAI line keeps the previous file too.
+
+### Registering the feeds
+
+- OpenAI (ChatGPT): apply on the merchant program (https://chatgpt.com/merchants/), complete the identity
+  verification, then give the address of the OpenAI file in the Business Hub (it also accepts SFTP or a manual
+  upload). Specification of the format: https://developers.openai.com/commerce/specs/file-upload/products
+- Google (Gemini, AI Mode, Shopping): in Google Merchant Center, add a scheduled fetch data source with the address of
+  the XML feed (`https://<your shop>/googleshoppingxml/feed/xml/<feed id>/feed.xml`).
+
+### What the shopping assistants offer (December 2026)
+
+| Assistant | How a merchant gets in | Buying in the conversation |
+|---|---|---|
+| ChatGPT | OpenAI product feed (this module), after identity verification | No: the purchase is made on the shop. Shopping is live for users in the United States only |
+| Gemini, AI Mode | Google Merchant Center, with the XML feed of this module | For a few invited merchants, in the United States, Canada and Australia |
+| Copilot | Through PayPal or Stripe; Microsoft Merchant Center for the results | Yes (Copilot Checkout), in the United States |
+| Perplexity | Through PayPal | Yes (Instant Buy), in the United States |
+
+These programs change quickly: check the pages of each editor before registering.
+
+## Scheduled generation (4.2)
+
+The module adds `googleshopping:generateXML` to the schedule of the shop (Thelia 3.3 or later), so a worker
+regenerates every feed without any crontab:
+
+```
+php bin/console messenger:consume scheduler_thelia
+```
+
+- `GOOGLESHOPPINGXML_SCHEDULE`: cron expression of the generation, `0 * * * *` (every hour) when the variable is not
+  defined. An empty value (`GOOGLESHOPPINGXML_SCHEDULE=`) removes the task: do so if you keep a crontab, as the
+  crontab and the worker must not both run the command.
+- A large catalog takes longer to generate: choose an interval longer than one generation. As an order of
+  magnitude, the demo data (two feeds of 99 combinations each) are generated in about 4 seconds, start of the
+  console included. Two generations of the same feed never overlap (lock file per feed).
+
+## Upgrade notes (4.1 to 4.2)
+
+- Thelia 3.3 or later is required.
+- Three columns on `googleshoppingxml_feed` (`Config/update/4.2.0.sql`): `openai_enabled` (off), `openai_target_countries`
+  and `openai_store_country` (`US`). Existing feeds keep their XML file unchanged.
+- The generation now runs every hour through the schedule of the shop when a worker consumes `scheduler_thelia`: set
+  `GOOGLESHOPPINGXML_SCHEDULE=` (empty) if a crontab already runs `googleshopping:generateXML`.
+
 ## Upgrade notes (4.0 to 4.1)
 
 - Links: `?variant=<id>` is replaced by `?ref=<reference of the combination>`, the parameter Flexy reads. A listener
