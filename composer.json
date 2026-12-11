@@ -3,6 +3,7 @@
   "license": "GPL-3.0-or-later",
   "type": "thelia-module",
   "require": {
+    "thelia/core": "^3.3",
     "symfony/intl": "^7.4",
     "thelia/installer": "^1.6"
   },

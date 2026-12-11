@@ -4,6 +4,8 @@ namespace GoogleShoppingXml;
 
 use Propel\Runtime\Connection\ConnectionInterface;
 use Propel\Runtime\Propel;
+use GoogleShoppingXml\Scheduler\GenerateFeedsSchedule;
+use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ServicesConfigurator;
 use Symfony\Component\Finder\Finder;
 use Thelia\Core\Install\Database;
@@ -76,6 +78,13 @@ class GoogleShoppingXml extends BaseModule
     public function postUpdate(string $currentVersion, string $newVersion): void
     {
         (new Database(Propel::getConnection(ModuleTableMap::DATABASE_NAME)))->insertSql(null, [self::UPDATE_PATH.DS.self::SCHEMA_SCRIPT_AFTER_UPDATE]);
+    }
+
+    public static function configureContainer(ContainerConfigurator $containerConfigurator): void
+    {
+        // Hourly generation when the variable is not defined; an empty value leaves the task out.
+        $containerConfigurator->parameters()
+            ->set('env(GOOGLESHOPPINGXML_SCHEDULE)', GenerateFeedsSchedule::DEFAULT_EXPRESSION);
     }
 
     public static function configureServices(ServicesConfigurator $servicesConfigurator): void
