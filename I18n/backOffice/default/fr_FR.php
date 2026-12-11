@@ -96,4 +96,8 @@ return array(
     'Yes' => 'Oui',
     'Generate' => 'Générer',
     'Download XML' => 'Télécharger XML',
+    'OpenAI feed' => 'Flux OpenAI',
+    'OpenAI target countries' => 'Pays cibles OpenAI',
+    'OpenAI store country' => 'Pays de la boutique OpenAI',
+    'OpenAI file address' => 'Adresse du fichier OpenAI',
 );

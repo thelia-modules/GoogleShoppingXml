@@ -154,7 +154,7 @@ class HookManager extends BaseHook
         return (int) $rows[0]['nb'];
     }
 
-    /** @return array<int, array{id: int, label: string, lang_id: int, currency_id: int, country_id: int}> */
+    /** @return array<int, array{id: int, label: string, lang_id: int, currency_id: int, country_id: int, openai_enabled: bool, openai_target_countries: string, openai_store_country: string}> */
     protected function getFeeds(): array
     {
         $feeds = [];
@@ -165,6 +165,9 @@ class HookManager extends BaseHook
                 'lang_id' => (int) $feed->getLangId(),
                 'currency_id' => (int) $feed->getCurrencyId(),
                 'country_id' => (int) $feed->getCountryId(),
+                'openai_enabled' => (bool) $feed->getOpenaiEnabled(),
+                'openai_target_countries' => (string) $feed->getOpenaiTargetCountries(),
+                'openai_store_country' => (string) $feed->getOpenaiStoreCountry(),
             ];
         }
 

@@ -51,7 +51,16 @@ class FeedConfigController extends BaseAdminController
                 ->setLangId($formData['lang_id'])
                 ->setCurrencyId($formData['currency_id'])
                 ->setCountryId($formData['country_id'])
+                ->setOpenaiEnabled($formData['openai_enabled'] ? 1 : 0)
+                ->setOpenaiTargetCountries($formData['openai_target_countries'])
+                ->setOpenaiStoreCountry($formData['openai_store_country'])
                 ->save();
+
+            // A format turned off must not serve its last file again, with stale prices, once turned back on.
+            $openAiPath = FeedGenerator::openAiPathOf((int) $feed->getId());
+            if (!$formData['openai_enabled'] && is_file($openAiPath)) {
+                @unlink($openAiPath);
+            }
 
         } catch (\Exception $e) {
             $message = $e->getMessage();
@@ -89,7 +98,12 @@ class FeedConfigController extends BaseAdminController
 
         $feed = GoogleshoppingxmlFeedQuery::create()->findOneById($feedId);
         if ($feed != null) {
+            $openAiPath = FeedGenerator::openAiPathOf((int) $feed->getId());
             $feed->delete();
+
+            if (is_file($openAiPath)) {
+                @unlink($openAiPath);
+            }
         }
 
         return $this->generateRedirectFromRoute(
