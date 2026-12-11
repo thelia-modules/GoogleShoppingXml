@@ -9,6 +9,8 @@ use GoogleShoppingXml\Event\FeedItemEvent;
 use GoogleShoppingXml\Event\GoogleShoppingXmlEvents;
 use GoogleShoppingXml\Events\AdditionalFieldEvent;
 use GoogleShoppingXml\Exception\FeedGenerationException;
+use GoogleShoppingXml\Feed\OpenAi\OpenAiLineContext;
+use GoogleShoppingXml\Feed\OpenAi\OpenAiProductLine;
 use GoogleShoppingXml\GoogleShoppingXml;
 use GoogleShoppingXml\Model\GoogleshoppingxmlFeed;
 use GoogleShoppingXml\Model\GoogleshoppingxmlGoogleFieldAssociationQuery;
@@ -38,12 +40,19 @@ use Thelia\Tools\URL;
  * The file is written next to its final name and renamed once complete: the address of the feed never
  * serves a half-written file, and a failed generation leaves the previous feed in place. A feed with no
  * item at all is a failure too.
+ *
+ * A feed with the OpenAI format on also gets a JSONL file, written during the same read of the catalogue,
+ * from the items kept for the XML. Its writing is isolated: any failure is logged, the previous JSONL file
+ * stays in place, and the XML is written all the same.
  */
 final class FeedGenerator
 {
     public const FILES_DIRECTORY = THELIA_LOCAL_DIR.'GoogleShoppingXML'.\DIRECTORY_SEPARATOR;
 
     private const MAX_COLORS = 3;
+
+    /** @var array{lines: ?int, path: string, error: ?string}|null the OpenAI file of the last generation, null when the format is off */
+    private ?array $openAiReport = null;
 
     public function __construct(
         private readonly FeedRowReader $rowReader,
@@ -59,6 +68,25 @@ final class FeedGenerator
     public static function pathOf(GoogleshoppingxmlFeed $feed): string
     {
         return self::FILES_DIRECTORY.$feed->getLabel().'.xml';
+    }
+
+    /**
+     * The OpenAI file of a feed is named by the id of the feed: renaming the feed never moves it.
+     */
+    public static function openAiPathOf(int $feedId): string
+    {
+        return self::FILES_DIRECTORY.'openai-'.$feedId.'.jsonl';
+    }
+
+    /**
+     * What the last generation did with the OpenAI file: the lines written, or the reason it was not
+     * replaced. Null when the format is off for the feed.
+     *
+     * @return array{lines: ?int, path: string, error: ?string}|null
+     */
+    public function lastOpenAiReport(): ?array
+    {
+        return $this->openAiReport;
     }
 
     /**
@@ -90,6 +118,7 @@ final class FeedGenerator
      */
     public function generate(GoogleshoppingxmlFeed $feed, ?FeedSettings $settings = null, ?int $limit = null): ?int
     {
+        $this->openAiReport = null;
         $lock = self::tryLock($feed);
         if (null === $lock) {
             return null;
@@ -146,6 +175,9 @@ final class FeedGenerator
 
         $counts = ['written' => 0, 'invisible' => 0, 'excluded' => 0, 'out_of_stock' => 0, 'left_out' => 0, 'errors' => 0];
 
+        $openAi = $feed->getOpenaiEnabled() ? $this->startOpenAi($feed, $storeName, (string) $currency->getCode()) : null;
+        $context['openai'] = null !== $openAi;
+
         try {
             $this->put($handle, '<?xml version="1.0"?>'.\PHP_EOL.'<rss xmlns:g="http://base.google.com/ns/1.0" version="2.0">'.\PHP_EOL.'<channel>'.\PHP_EOL
                 .'<title>'.self::text($storeName).'</title>'.\PHP_EOL
@@ -159,6 +191,9 @@ final class FeedGenerator
                     ++$counts[$outcome[0]];
                     if (null !== $outcome[1]) {
                         $this->put($handle, $outcome[1]);
+                        if (null !== $openAi && null !== ($outcome[2] ?? null)) {
+                            $this->appendOpenAiLine($openAi, $row, $outcome[2]);
+                        }
                     }
                 }
             }
@@ -167,6 +202,9 @@ final class FeedGenerator
         } catch (\Throwable $failure) {
             fclose($handle);
             @unlink($temporaryPath);
+            if (null !== $openAi) {
+                $this->discardOpenAi($openAi);
+            }
 
             throw $failure;
         }
@@ -177,17 +215,35 @@ final class FeedGenerator
 
         if (0 === $counts['written']) {
             @unlink($temporaryPath);
+            if (null !== $openAi) {
+                $this->discardOpenAi($openAi);
+            }
 
             throw FeedGenerationException::emptyFeed((string) $feed->getLabel());
         }
 
         if (!rename($temporaryPath, $path)) {
             @unlink($temporaryPath);
+            if (null !== $openAi) {
+                $this->discardOpenAi($openAi);
+            }
 
             throw FeedGenerationException::notWritable($path);
         }
 
         $logger->logSuccess($feed, null, $this->translator->trans('The XML file has been successfully generated with %nb product items.', ['%nb' => $counts['written']], GoogleShoppingXml::DOMAIN_NAME));
+
+        if (null !== $openAi) {
+            // The XML is in place: nothing that goes wrong with the OpenAI file may fail the generation.
+            try {
+                $this->finishOpenAi($feed, $openAi, $logger);
+            } catch (\Throwable $failure) {
+                // A failure of the journal once the file is renamed keeps the report of the file actually written.
+                if (null === $this->openAiReport || null !== $this->openAiReport['error']) {
+                    $this->openAiReport = ['lines' => null, 'path' => $openAi['path'], 'error' => $failure->getMessage()];
+                }
+            }
+        }
 
         return $counts['written'];
     }
@@ -195,7 +251,9 @@ final class FeedGenerator
     /**
      * @param array<string, mixed> $context
      *
-     * @return array{0: string, 1: ?string} the counter to raise and the XML of the item, if written
+     * @return array{0: string, 1: ?string, 2?: array{0: FeedItem, 1: float, 2: ?float}|null} the counter to raise, the XML of the item
+     *                                                                                        if written, and what the OpenAI line needs
+     *                                                                                        (the item and its taxed prices) when the format is on
      */
     private function item(FeedRow $row, array $context): array
     {
@@ -217,7 +275,7 @@ final class FeedGenerator
         }
 
         $productUrl = $this->productUrl($row, $context['locale'], $context['base_url']);
-        [$item, $eanError] = $this->fields($row, $productUrl, $context);
+        [$item, $eanError, $taxedPrice, $taxedSalePrice] = $this->fields($row, $productUrl, $context);
 
         $additionalFieldEvent = new AdditionalFieldEvent($row->productSaleElementsId);
         $this->dispatcher->dispatch($additionalFieldEvent, AdditionalFieldEvent::ADD_FIELD_EVENT);
@@ -256,13 +314,22 @@ final class FeedGenerator
             );
         }
 
-        return ['written', self::xml($item)];
+        // The OpenAI line only announces what the final item still carries: a price or a promotion a listener removed is not sent.
+        $finalPrice = $item->get('price');
+        $finalSalePrice = $item->get('sale_price');
+        $openAiInput = [
+            $item,
+            \is_string($finalPrice) && '' !== $finalPrice ? $taxedPrice ?? 0.0 : 0.0,
+            \is_string($finalSalePrice) && '' !== $finalSalePrice ? $taxedSalePrice : null,
+        ];
+
+        return ['written', self::xml($item), $context['openai'] ? $openAiInput : null];
     }
 
     /**
      * @param array<string, mixed> $context
      *
-     * @return array{0: FeedItem, 1: ?string} the fields, and the EAN refused by the strict rule
+     * @return array{0: FeedItem, 1: ?string, 2: ?float, 3: ?float} the fields, the EAN refused by the strict rule, and the taxed price and sale price
      */
     private function fields(FeedRow $row, string $productUrl, array $context): array
     {
@@ -317,6 +384,8 @@ final class FeedGenerator
 
         $item->set('availability', $context['check_stock'] && $row->quantity <= 0 ? 'out_of_stock' : 'in_stock');
 
+        $taxedPrice = null;
+        $taxedSalePrice = null;
         if (null !== $row->price && $row->price > 0) {
             $taxedPrice = $taxes->taxedPrice($row->price, $row->taxRuleId, $row->productId);
             $item->set('price', $prices->format($taxedPrice));
@@ -325,6 +394,7 @@ final class FeedGenerator
                 $taxedPromoPrice = $taxes->taxedPrice($row->promoPrice, $row->taxRuleId, $row->productId);
                 if ($taxedPromoPrice < $taxedPrice) {
                     $item->set('sale_price', $prices->format($taxedPromoPrice));
+                    $taxedSalePrice = $taxedPromoPrice;
                 }
             }
         }
@@ -380,7 +450,134 @@ final class FeedGenerator
             $item->set($name, $value);
         }
 
-        return [$item, $eanError];
+        return [$item, $eanError, $taxedPrice, $taxedSalePrice];
+    }
+
+    /**
+     * Opens the temporary file of the OpenAI format. A failure is kept, not thrown: the XML does not depend on it.
+     *
+     * @return array<string, mixed>
+     */
+    private function startOpenAi(GoogleshoppingxmlFeed $feed, string $sellerName, string $currencyCode): array
+    {
+        $path = self::openAiPathOf((int) $feed->getId());
+        $state = [
+            'path' => $path,
+            'temporary' => \dirname($path).\DIRECTORY_SEPARATOR.'.'.basename($path).'.tmp',
+            'handle' => null,
+            'lines' => 0,
+            'rejected' => 0,
+            'failure' => null,
+            'seller' => $sellerName,
+            'currency' => $currencyCode,
+            'target_countries' => array_values(array_filter(array_map('trim', explode(',', (string) $feed->getOpenaiTargetCountries())), static fn (string $code): bool => '' !== $code)),
+            'store_country' => (string) $feed->getOpenaiStoreCountry(),
+        ];
+
+        try {
+            $handle = @fopen($state['temporary'], 'w');
+            if (false === $handle) {
+                throw FeedGenerationException::notWritable($state['temporary']);
+            }
+            $state['handle'] = $handle;
+        } catch (\Throwable $failure) {
+            $state['failure'] = $failure->getMessage();
+        }
+
+        return $state;
+    }
+
+    /**
+     * @param array<string, mixed>                    $openAi
+     * @param array{0: FeedItem, 1: float, 2: ?float} $input
+     */
+    private function appendOpenAiLine(array &$openAi, FeedRow $row, array $input): void
+    {
+        if (null !== $openAi['failure']) {
+            return;
+        }
+
+        try {
+            $line = OpenAiProductLine::from($input[0], $row, new OpenAiLineContext(
+                $openAi['seller'],
+                $openAi['currency'],
+                $input[1],
+                $input[2],
+                $openAi['target_countries'],
+                $openAi['store_country'],
+            ));
+            if (null === $line) {
+                ++$openAi['rejected'];
+
+                return;
+            }
+            if (false === @fwrite($openAi['handle'], OpenAiProductLine::encode($line))) {
+                throw FeedGenerationException::notWritable($openAi['temporary']);
+            }
+            ++$openAi['lines'];
+        } catch (\Throwable $failure) {
+            $openAi['failure'] = $failure->getMessage();
+            $this->discardOpenAi($openAi);
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $openAi
+     */
+    private function discardOpenAi(array &$openAi): void
+    {
+        if (\is_resource($openAi['handle'])) {
+            fclose($openAi['handle']);
+        }
+        $openAi['handle'] = null;
+        @unlink($openAi['temporary']);
+    }
+
+    /**
+     * Replaces the OpenAI file by the one just written, once the XML is in place. A file without any line,
+     * or any failure on the way, keeps the previous file; the reason goes to the log.
+     *
+     * @param array<string, mixed> $openAi
+     */
+    private function finishOpenAi(GoogleshoppingxmlFeed $feed, array $openAi, GoogleshoppingxmlLogQuery $logger): void
+    {
+        $domain = GoogleShoppingXml::DOMAIN_NAME;
+
+        if (null === $openAi['failure']) {
+            try {
+                if (\is_resource($openAi['handle']) && !fclose($openAi['handle'])) {
+                    throw FeedGenerationException::notWritable($openAi['temporary']);
+                }
+                $openAi['handle'] = null;
+                if (0 === $openAi['lines']) {
+                    throw new FeedGenerationException('no line to write');
+                }
+                if (!rename($openAi['temporary'], $openAi['path'])) {
+                    throw FeedGenerationException::notWritable($openAi['path']);
+                }
+            } catch (\Throwable $failure) {
+                $openAi['failure'] = $failure->getMessage();
+            }
+        }
+
+        if (null !== $openAi['failure']) {
+            $this->discardOpenAi($openAi);
+            $this->openAiReport = ['lines' => null, 'path' => $openAi['path'], 'error' => $openAi['failure']];
+            $logger->logError(
+                $feed,
+                null,
+                $this->translator->trans('The OpenAI file has not been written: %reason.', ['%reason' => $openAi['failure']], $domain),
+                $this->translator->trans('The previous OpenAI file, if any, is kept. The XML file is not affected.', [], $domain),
+            );
+
+            return;
+        }
+
+        $this->openAiReport = ['lines' => $openAi['lines'], 'path' => $openAi['path'], 'error' => null];
+        if ($openAi['rejected'] > 0) {
+            $logger->logInfo($feed, null, $this->translator->trans('%nb product item(s) have been left out of the OpenAI file because a required field is missing.', ['%nb' => $openAi['rejected']], $domain));
+        }
+        $logger->logSuccess($feed, null, $this->translator->trans('The OpenAI file has been successfully generated with %nb product lines.', ['%nb' => $openAi['lines']], $domain));
     }
 
     /**

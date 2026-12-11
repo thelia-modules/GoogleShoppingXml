@@ -70,6 +70,12 @@ class GenerateXmlFileCommand extends ContainerAwareCommand
                 $output->writeln(null === $written
                     ? sprintf('<comment>%s: another generation is running, nothing done.</comment>', $feed->getLabel())
                     : sprintf('%s: %d items, %s', $feed->getLabel(), $written, FeedGenerator::pathOf($feed)));
+                $openAiReport = $this->feedGenerator->lastOpenAiReport();
+                if (null !== $openAiReport && null !== $written) {
+                    $output->writeln(null === $openAiReport['error']
+                        ? sprintf('%s: %d OpenAI lines, %s', $feed->getLabel(), $openAiReport['lines'], $openAiReport['path'])
+                        : sprintf('<error>%s: OpenAI file not written, the previous one is kept: %s</error>', $feed->getLabel(), $openAiReport['error']));
+                }
             } catch (FeedGenerationException $exception) {
                 $output->writeln(sprintf('<error>%s: %s</error>', $feed->getLabel(), $exception->getMessage()));
                 $failed = true;

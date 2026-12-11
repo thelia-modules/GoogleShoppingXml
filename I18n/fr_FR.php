@@ -69,4 +69,8 @@ return array(
     'Check the combinations to keep out of the Google Shopping feeds.' => 'Cochez les déclinaisons à écarter des flux Google Shopping.',
     'Google Shopping exclusions' => 'Exclusions Google Shopping',
     'Field "%field" left out: not a valid XML field name.' => 'Champ "%field" écarté : ce n est pas un nom de champ XML valide.',
+    'The OpenAI file has been successfully generated with %nb product lines.' => 'Le fichier OpenAI a été généré avec %nb ligne(s) produit.',
+    'The OpenAI file has not been written: %reason.' => 'Le fichier OpenAI n\'a pas été écrit : %reason.',
+    'The previous OpenAI file, if any, is kept. The XML file is not affected.' => 'L\'ancien fichier OpenAI, s\'il existe, est conservé. Le fichier XML n\'est pas concerné.',
+    '%nb product item(s) have been left out of the OpenAI file because a required field is missing.' => '%nb produit(s) ou déclinaison(s) ont été écarté(s) du fichier OpenAI car un champ obligatoire manque.',
 );
