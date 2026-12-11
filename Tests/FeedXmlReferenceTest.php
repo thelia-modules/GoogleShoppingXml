@@ -27,6 +27,8 @@ use Thelia\Test\WebIntegrationTestCase;
 #[PreserveGlobalState(false)]
 final class FeedXmlReferenceTest extends WebIntegrationTestCase
 {
+    use ProductImageFixture;
+
     private const LOCALE = 'en_US';
     private const IMAGE_FILE = 'PROD001-1.jpg';
     private const REFERENCE = __DIR__.'/Fixtures/feed-reference.xml';
@@ -40,6 +42,8 @@ final class FeedXmlReferenceTest extends WebIntegrationTestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        $this->placeProductImage(self::IMAGE_FILE);
 
         ConfigQuery::write('store_name', 'Test Shop');
         ConfigQuery::write('store_description', 'A test shop');
@@ -61,6 +65,8 @@ final class FeedXmlReferenceTest extends WebIntegrationTestCase
                 }
             }
         }
+
+        $this->removePlacedProductImage();
 
         parent::tearDown();
     }
