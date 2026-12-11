@@ -88,15 +88,19 @@ final class FeedXmlReferenceTest extends WebIntegrationTestCase
     }
 
     /**
-     * The only value that differs from one run to the next is the id of the combinations, which the database
-     * auto-increments: it is the `g:id` of each item. Those three values are replaced by their name; the
-     * rest of the XML, the channel included, is compared as written (it holds no date).
+     * The id of the combinations differs from one run to the next, as the database auto-increments it: it is
+     * the `g:id` of each item. Those three values are replaced by their name.
+     * The image link differs with the image cache: the cache manager gives the path of the stored thumbnail
+     * when it exists, and the path of the route that creates it when it does not yet. The second form is
+     * written as the first. The rest of the XML, the channel included, is compared as written (it holds no date).
      *
      * @param array{mug: int, shirt: int, medium: int, large: int} $ids
      */
     private function normalized(string $xml, array $ids): string
     {
         $combinations = ['mug' => $ids['mug'], 'medium' => $ids['medium'], 'large' => $ids['large']];
+
+        $xml = str_replace('/media/cache/resolve/', '/cache/images/', $xml);
 
         return str_replace(
             array_map(static fn (int $id): string => '<g:id>'.$id.'</g:id>', array_values($combinations)),
