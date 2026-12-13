@@ -29,7 +29,7 @@ class XmlGenerator
      * @return void
      * @throws ReflectionException
      */
-    public function export(array $data, string $filePath, OutputInterface $output = null): void
+    public function export(array $data, string $filePath, ?OutputInterface $output = null): void
     {
         $this->filePath = $filePath;
         $this->progressBar = null;
