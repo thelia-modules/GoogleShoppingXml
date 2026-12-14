@@ -13,6 +13,7 @@ use GoogleShoppingXml\Feed\OpenAi\OpenAiLineContext;
 use GoogleShoppingXml\Feed\OpenAi\OpenAiProductLine;
 use GoogleShoppingXml\GoogleShoppingXml;
 use GoogleShoppingXml\Model\GoogleshoppingxmlFeed;
+use GoogleShoppingXml\Model\GoogleshoppingxmlFeedQuery;
 use GoogleShoppingXml\Model\GoogleshoppingxmlGoogleFieldAssociationQuery;
 use GoogleShoppingXml\Model\GoogleshoppingxmlLogQuery;
 use GoogleShoppingXml\Tools\GtinChecker;
@@ -521,6 +522,15 @@ final class FeedGenerator
         }
     }
 
+    /** Reads the setting again from the database: the object the run started with does not see a later change. */
+    private static function openAiStillEnabled(GoogleshoppingxmlFeed $feed): bool
+    {
+        return (bool) GoogleshoppingxmlFeedQuery::create()
+            ->filterById($feed->getId())
+            ->select(['OpenaiEnabled'])
+            ->findOne();
+    }
+
     /**
      * @param array<string, mixed> $openAi
      */
@@ -551,6 +561,14 @@ final class FeedGenerator
                 $openAi['handle'] = null;
                 if (0 === $openAi['lines']) {
                     throw new FeedGenerationException('no line to write');
+                }
+                // The format may have been turned off while the catalogue was read: its
+                // file was removed then, and must not come back with this run's prices.
+                if (!self::openAiStillEnabled($feed)) {
+                    $this->discardOpenAi($openAi);
+                    $this->openAiReport = null;
+
+                    return;
                 }
                 if (!rename($openAi['temporary'], $openAi['path'])) {
                     throw FeedGenerationException::notWritable($openAi['path']);
