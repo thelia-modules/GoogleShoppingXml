@@ -106,8 +106,11 @@ final class FeedRowReader
         $statement->bindValue(':after', $after, \PDO::PARAM_INT);
         $statement->execute();
 
+        $records = $statement->fetchAll(\PDO::FETCH_ASSOC);
+        $combinationCounts = $this->combinationCounts(array_values(array_unique(array_map(static fn (array $record): int => (int) $record['product_id'], $records))));
+
         $rows = [];
-        foreach ($statement->fetchAll(\PDO::FETCH_ASSOC) as $row) {
+        foreach ($records as $row) {
             $rows[] = new FeedRow(
                 productSaleElementsId: (int) $row['id'],
                 reference: (string) $row['ref'],
@@ -128,6 +131,7 @@ final class FeedRowReader
                 promoPrice: null === $row['promo_price'] ? null : (float) $row['promo_price'],
                 isPromo: 1 === (int) $row['promo'],
                 rewrittenUrl: null === $row['rewritten_url'] || '' === $row['rewritten_url'] ? null : (string) $row['rewritten_url'],
+                productCombinationCount: $combinationCounts[(int) $row['product_id']] ?? 1,
             );
         }
 
@@ -158,20 +162,45 @@ final class FeedRowReader
     }
 
     /**
+     * Every combination of the products in the database, exported or not.
+     *
+     * @param list<int> $productIds
+     *
+     * @return array<int, int>
+     */
+    private function combinationCounts(array $productIds): array
+    {
+        if ([] === $productIds) {
+            return [];
+        }
+
+        $counts = [];
+        foreach ($this->select(
+            'SELECT product_id, COUNT(*) AS total FROM product_sale_elements WHERE product_id IN ('.self::placeholders($productIds).') GROUP BY product_id',
+            $productIds,
+        ) as $row) {
+            $counts[(int) $row['product_id']] = (int) $row['total'];
+        }
+
+        return $counts;
+    }
+
+    /**
      * @param list<int> $combinationIds
      *
-     * @return array<int, list<array{attribute_id: int, value_id: int, title: string}>>
+     * @return array<int, list<array{attribute_id: int, value_id: int, title: string, attribute_title: string}>>
      */
     private function attributeValues(array $combinationIds, string $locale): array
     {
         $values = [];
         foreach ($this->select(
-            'SELECT combination.product_sale_elements_id, combination.attribute_id, combination.attribute_av_id, translation.title'
+            'SELECT combination.product_sale_elements_id, combination.attribute_id, combination.attribute_av_id, translation.title, attribute_translation.title AS attribute_title'
             .' FROM attribute_combination AS combination'
             .' INNER JOIN attribute_av_i18n AS translation ON translation.id = combination.attribute_av_id AND translation.locale = ?'
+            .' LEFT JOIN attribute_i18n AS attribute_translation ON attribute_translation.id = combination.attribute_id AND attribute_translation.locale = ?'
             .' WHERE combination.product_sale_elements_id IN ('.self::placeholders($combinationIds).')'
             .' ORDER BY combination.product_sale_elements_id, combination.attribute_id, combination.attribute_av_id',
-            [$locale, ...$combinationIds],
+            [$locale, $locale, ...$combinationIds],
         ) as $row) {
             $title = trim((string) $row['title']);
             if ('' === $title) {
@@ -181,6 +210,7 @@ final class FeedRowReader
                 'attribute_id' => (int) $row['attribute_id'],
                 'value_id' => (int) $row['attribute_av_id'],
                 'title' => $title,
+                'attribute_title' => trim((string) $row['attribute_title']),
             ];
         }
 

@@ -10,9 +10,9 @@ namespace GoogleShoppingXml\Feed;
 final readonly class FeedRow
 {
     /**
-     * @param list<array{attribute_id: int, value_id: int, title: string}> $attributeValues the translated values of the combination
-     * @param array<int, list<string>>                                     $featureValues   translated values of the product, by feature id
-     * @param list<string>                                                 $imageFiles      the visible images, first one first
+     * @param list<array{attribute_id: int, value_id: int, title: string, attribute_title?: string}> $attributeValues the translated values of the combination, with the translated attribute name
+     * @param array<int, list<string>>                                                               $featureValues   translated values of the product, by feature id
+     * @param list<string>                                                                           $imageFiles      the visible images, first one first
      */
     public function __construct(
         public int $productSaleElementsId,
@@ -37,6 +37,7 @@ final readonly class FeedRow
         public array $attributeValues = [],
         public array $featureValues = [],
         public array $imageFiles = [],
+        public int $productCombinationCount = 1,
     ) {
     }
 
@@ -65,6 +66,7 @@ final readonly class FeedRow
             $attributeValues,
             $featureValues,
             $imageFiles,
+            $this->productCombinationCount,
         );
     }
 }

@@ -52,6 +52,22 @@
                                     {% for country in countries %}<option value="{{ country.id }}" {{ country.id == 64 ? 'selected' }}>{{ country.title }}</option>{% endfor %}
                                 </select>
                             </div>
+                            <div class="col-md-12 row g-2 align-items-end">
+                                <div class="col-md-2">
+                                    <div class="form-check">
+                                        <input id="add_openai_enabled" class="form-check-input" type="checkbox" name="{{ feed_form.vars.full_name }}[openai_enabled]" value="1">
+                                        <label class="form-check-label" for="add_openai_enabled">{{ 'OpenAI feed'|trans({}, d) }}</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label" for="add_openai_target_countries">{{ 'OpenAI target countries'|trans({}, d) }}</label>
+                                    <input id="add_openai_target_countries" class="form-control" name="{{ feed_form.vars.full_name }}[openai_target_countries]" value="US" placeholder="US,CA" required>
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label" for="add_openai_store_country">{{ 'OpenAI store country'|trans({}, d) }}</label>
+                                    <input id="add_openai_store_country" class="form-control" name="{{ feed_form.vars.full_name }}[openai_store_country]" value="US" maxlength="2" required>
+                                </div>
+                            </div>
                             <div class="col-md-4">
                                 <button class="btn btn-primary" type="submit"><i class="bi bi-plus-lg"></i> {{ 'Add'|trans({}, d) }}</button>
                             </div>
@@ -80,6 +96,24 @@
                                 </select>
                             </div>
                             <div class="col-md-1"><button class="btn btn-success" type="submit"><i class="bi bi-check-lg"></i></button></div>
+                            <div class="col-md-12 row g-2 align-items-center">
+                                <div class="col-md-3">
+                                    <div class="form-check">
+                                        <input id="openai_enabled_{{ feed.id }}" class="form-check-input" type="checkbox" name="{{ feed_form.vars.full_name }}[openai_enabled]" value="1" {{ feed.openai_enabled ? 'checked' }}>
+                                        <label class="form-check-label" for="openai_enabled_{{ feed.id }}">{{ 'OpenAI feed'|trans({}, d) }}</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-4"><input class="form-control" title="{{ 'OpenAI target countries'|trans({}, d) }}" name="{{ feed_form.vars.full_name }}[openai_target_countries]" value="{{ feed.openai_target_countries }}" placeholder="US,CA" required></div>
+                                <div class="col-md-2"><input class="form-control" title="{{ 'OpenAI store country'|trans({}, d) }}" name="{{ feed_form.vars.full_name }}[openai_store_country]" value="{{ feed.openai_store_country }}" maxlength="2" required></div>
+                                {% if feed.openai_enabled %}
+                                <div class="col-md-12">
+                                    <div class="input-group input-group-sm">
+                                        <span class="input-group-text">{{ 'OpenAI file address'|trans({}, d) }}</span>
+                                        <input class="form-control" readonly value="{{ url('googleshoppingxml.getfeedopenai', {feedId: feed.id}) }}">
+                                    </div>
+                                </div>
+                                {% endif %}
+                            </div>
                         </form>
                         <div class="col-md-3">
                             <form class="d-inline-block" method="post" action="{{ path('googleshoppingxml.generatefeedxml', {feedId: feed.id}) }}">

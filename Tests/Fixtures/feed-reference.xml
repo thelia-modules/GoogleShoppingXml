@@ -1,0 +1,49 @@
+<?xml version="1.0"?>
+<rss xmlns:g="http://base.google.com/ns/1.0" version="2.0">
+<channel>
+<title>Test Shop</title>
+<link>https://shop.test</link>
+<description>A test shop</description>
+<item>
+<g:id>{mug}</g:id>
+<g:title>Mug</g:title>
+<g:description>A mug</g:description>
+<g:link>https://shop.test/mug.html?ref=MUG-01</g:link>
+<g:image_link>https://shop.test/cache/images/default/product/PROD001-1.jpg</g:image_link>
+<g:availability>in_stock</g:availability>
+<g:price>39.90 €</g:price>
+<g:brand>Acme</g:brand>
+<g:gtin>4006381333931</g:gtin>
+<g:identifier_exists>yes</g:identifier_exists>
+<g:item_group_id>MUG-01</g:item_group_id>
+<g:condition>new</g:condition>
+</item>
+<item>
+<g:id>{medium}</g:id>
+<g:title>Shirt - M</g:title>
+<g:description>A shirt</g:description>
+<g:link>https://shop.test/shirt.html?ref=SHIRT-M</g:link>
+<g:image_link>https://shop.test/cache/images/default/product/PROD001-1.jpg</g:image_link>
+<g:availability>in_stock</g:availability>
+<g:price>12.50 €</g:price>
+<g:sale_price>9.90 €</g:sale_price>
+<g:brand>Acme</g:brand>
+<g:identifier_exists>no</g:identifier_exists>
+<g:item_group_id>SHIRT-01</g:item_group_id>
+<g:condition>new</g:condition>
+</item>
+<item>
+<g:id>{large}</g:id>
+<g:title>Shirt - L</g:title>
+<g:description>A shirt</g:description>
+<g:link>https://shop.test/shirt.html?ref=SHIRT-L</g:link>
+<g:image_link>https://shop.test/cache/images/default/product/PROD001-1.jpg</g:image_link>
+<g:availability>in_stock</g:availability>
+<g:price>12.50 €</g:price>
+<g:brand>Acme</g:brand>
+<g:identifier_exists>no</g:identifier_exists>
+<g:item_group_id>SHIRT-01</g:item_group_id>
+<g:condition>new</g:condition>
+</item>
+</channel>
+</rss>

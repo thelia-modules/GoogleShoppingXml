@@ -43,6 +43,7 @@ final class FeedRowReaderCollationTest extends TestCase
         'googleshoppingxml_product_excluded' => 'pse_id INT PRIMARY KEY, is_excluded TINYINT',
         'attribute_combination' => 'attribute_id INT, attribute_av_id INT, product_sale_elements_id INT',
         'attribute_av_i18n' => 'id INT, locale VARCHAR(10), title VARCHAR(255)',
+        'attribute_i18n' => 'id INT, locale VARCHAR(10), title VARCHAR(255)',
         'product_image' => 'id INT PRIMARY KEY, product_id INT, visible TINYINT, position INT',
         'product_image_i18n' => 'id INT, locale VARCHAR(10), file VARCHAR(255)',
         'lang' => 'id INT PRIMARY KEY, locale VARCHAR(10), by_default TINYINT',
