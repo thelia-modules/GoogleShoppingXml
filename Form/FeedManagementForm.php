@@ -9,6 +9,7 @@ use Symfony\Component\Form\Extension\Core\Type\NumberType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormEvent;
 use Symfony\Component\Form\FormEvents;
+use Symfony\Component\Intl\Countries;
 use Symfony\Component\Validator\Constraints\Callback;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
 use Thelia\Core\Translation\Translator;
@@ -151,7 +152,7 @@ class FeedManagementForm extends BaseForm
         }
 
         foreach (explode(',', $value) as $code) {
-            if (1 !== preg_match(self::COUNTRY_CODE_PATTERN, $code)) {
+            if (!self::isCountryCode($code)) {
                 $context->addViolation(Translator::getInstance()->trans('Target countries must be two-letter ISO country codes separated by commas, for example "US,CA".', array(), GoogleShoppingXml::DOMAIN_NAME));
 
                 return;
@@ -161,8 +162,14 @@ class FeedManagementForm extends BaseForm
 
     public function checkStoreCountry(?string $value, ExecutionContextInterface $context): void
     {
-        if (null === $value || 1 !== preg_match(self::COUNTRY_CODE_PATTERN, $value)) {
+        if (null === $value || !self::isCountryCode($value)) {
             $context->addViolation(Translator::getInstance()->trans('The store country must be a two-letter ISO country code, for example "US".', array(), GoogleShoppingXml::DOMAIN_NAME));
         }
+    }
+
+    /** A two-letter ISO 3166-1 code of a country that exists: `UK` or `ZZ` has the shape but names none. */
+    private static function isCountryCode(string $code): bool
+    {
+        return 1 === preg_match(self::COUNTRY_CODE_PATTERN, $code) && Countries::exists($code);
     }
 }
