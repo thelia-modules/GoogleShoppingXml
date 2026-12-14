@@ -272,6 +272,20 @@ final class FeedGeneratorOpenAiTest extends WebIntegrationTestCase
         self::assertSame(0, $this->logCount($feed, GoogleshoppingxmlLogQuery::LEVEL_FATAL, ''));
     }
 
+    public function testAFormatTurnedOffDuringTheGenerationWritesNoFile(): void
+    {
+        $this->catalogue();
+        $feed = $this->feed('gsx-openai-turned-off', true);
+        // The generation read the format on; the merchant turns it off before it ends.
+        GoogleshoppingxmlFeedQuery::create()->filterById($feed->getId())->update(['OpenaiEnabled' => 0]);
+
+        $written = $this->generator()->generate($feed);
+
+        self::assertSame(3, $written);
+        self::assertFileDoesNotExist(FeedGenerator::openAiPathOf((int) $feed->getId()));
+        self::assertFileDoesNotExist(\dirname(FeedGenerator::openAiPathOf((int) $feed->getId())).'/.'.basename(FeedGenerator::openAiPathOf((int) $feed->getId())).'.tmp');
+    }
+
     public function testAJsonlWithoutAnyLineKeepsThePreviousFile(): void
     {
         $this->catalogue();

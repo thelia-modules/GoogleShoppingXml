@@ -60,6 +60,7 @@ final class FeedOpenAiSettingsTest extends IntegrationTestCase
         yield 'three letters' => ['USA'];
         yield 'one letter' => ['US,C'];
         yield 'digits' => ['US,1A'];
+        yield 'not a country' => ['US,UK'];
         yield 'empty' => [''];
         yield 'only separators' => [' , '];
         yield 'longer than the column' => [implode(',', array_map(static fn (int $index): string => \chr(65 + intdiv($index, 26)).\chr(65 + $index % 26), range(0, 85)))];
@@ -82,6 +83,7 @@ final class FeedOpenAiSettingsTest extends IntegrationTestCase
         yield 'three letters' => ['USA'];
         yield 'one letter' => ['U'];
         yield 'digits' => ['12'];
+        yield 'not a country' => ['ZZ'];
         yield 'empty' => [''];
     }
 
