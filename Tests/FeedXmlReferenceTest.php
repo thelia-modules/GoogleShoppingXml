@@ -87,6 +87,15 @@ final class FeedXmlReferenceTest extends WebIntegrationTestCase
         self::assertStringEqualsFile(self::REFERENCE, $actual);
     }
 
+    public function testTheLinkOfAStoredThumbnailReadsAsTheOneThatCreatesIt(): void
+    {
+        $ids = ['mug' => 1, 'shirt' => 2, 'medium' => 3, 'large' => 4];
+        $stored = '<g:image_link>https://shop.test/media/cache/default/product/PROD001-1.jpg</g:image_link>';
+        $toCreate = '<g:image_link>https://shop.test/media/cache/resolve/default/product/PROD001-1.jpg</g:image_link>';
+
+        self::assertSame($this->normalized($toCreate, $ids), $this->normalized($stored, $ids));
+    }
+
     /**
      * The id of the combinations differs from one run to the next, as the database auto-increments it: it is
      * the `g:id` of each item. Those three values are replaced by their name.
