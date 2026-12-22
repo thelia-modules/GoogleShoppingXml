@@ -109,7 +109,7 @@ final class FeedXmlReferenceTest extends WebIntegrationTestCase
     {
         $combinations = ['mug' => $ids['mug'], 'medium' => $ids['medium'], 'large' => $ids['large']];
 
-        $xml = str_replace('/media/cache/resolve/', '/cache/images/', $xml);
+        $xml = str_replace(['/media/cache/resolve/', '/media/cache/'], '/cache/images/', $xml);
 
         return str_replace(
             array_map(static fn (int $id): string => '<g:id>'.$id.'</g:id>', array_values($combinations)),
