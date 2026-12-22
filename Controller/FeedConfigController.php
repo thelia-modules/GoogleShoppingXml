@@ -70,6 +70,8 @@ class FeedConfigController extends BaseAdminController
                 $form,
                 $e
             );
+            // The redirection below loses the form context: the message travels as a flash.
+            $this->addFlash('danger', $message);
         }
 
         return $this->generateRedirectFromRoute(
